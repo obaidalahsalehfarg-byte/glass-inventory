@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique
+  passwordHash String
+  role         String     @default("employee")
+  displayName  String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String
+  entity    String
+  entityId  String?
+  before    String?
+  after     String?
+  note      String?
+  userId    String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model GlassItem {
+  id                 String              @id @default(cuid())
+  partCode           String
+  refCode            String?
+  description        String
+  dimensions         String?
+  color              String?
+  costPrice          Float
+  totalCost          Float
+  quantity           Int                 @default(0)
+  location           String?
+  glassType          String
+  barcode            String?             @unique
+  lowStockThreshold  Int                 @default(3)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  invoiceItems       InvoiceItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  quotationItems     QuotationItem[]
+  returnItems        ReturnItem[]
+  stockMovements     StockMovement[]
+  vehicleGlass       VehicleGlass[]
+}
+
+model Customer {
+  id         String      @id @default(cuid())
+  name       String
+  phone      String?
+  address    String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  invoices   Invoice[]
+  quotations Quotation[]
+  returns    Return[]
+}
+
+model Invoice {
+  id            String           @id @default(cuid())
+  number        String           @unique
+  customerId    String
+  date          DateTime         @default(now())
+  totalAmount   Float
+  paidAmount    Float            @default(0)
+  notes         String?
+  status        String           @default("active")
+  currency      String           @default("USD")
+  exchangeRate  Float            @default(1)
+  discountType  String?
+  discountValue Float            @default(0)
+  taxRate       Float            @default(0)
+  taxAmount     Float            @default(0)
+  subtotal      Float            @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  customer      Customer         @relation(fields: [customerId], references: [id])
+  items         InvoiceItem[]
+  payments      InvoicePayment[]
+  returns       Return[]
+}
+
+model InvoicePayment {
+  id        String   @id @default(cuid())
+  invoiceId String
+  amount    Float
+  note      String?
+  createdAt DateTime @default(now())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model InvoiceItem {
+  id          String    @id @default(cuid())
+  invoiceId   String
+  glassItemId String
+  quantity    Int
+  salePrice   Float
+  discountPct Float     @default(0)
+  total       Float
+  glassItem   GlassItem @relation(fields: [glassItemId], references: [id])
+  invoice     Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model Supplier {
+  id             String          @id @default(cuid())
+  name           String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  address        String?
+  country        String?
+  paymentTerms   String?
+  shippingCost   Float           @default(4.5)
+  notes          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  number       String              @unique
+  supplierId   String
+  status       String              @default("draft")
+  orderDate    DateTime            @default(now())
+  expectedDate DateTime?
+  receivedDate DateTime?
+  totalCost    Float               @default(0)
+  notes        String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  items        PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  glassItemId     String
+  quantity        Int
+  unitCost        Float
+  receivedQty     Int           @default(0)
+  glassItem       GlassItem     @relation(fields: [glassItemId], references: [id])
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+}
+
+model Return {
+  id           String       @id @default(cuid())
+  number       String       @unique
+  invoiceId    String
+  customerId   String
+  reason       String
+  refundType   String       @default("credit")
+  refundAmount Float
+  notes        String?
+  status       String       @default("completed")
+  createdAt    DateTime     @default(now())
+  customer     Customer     @relation(fields: [customerId], references: [id])
+  invoice      Invoice      @relation(fields: [invoiceId], references: [id])
+  items        ReturnItem[]
+}
+
+model ReturnItem {
+  id          String    @id @default(cuid())
+  returnId    String
+  glassItemId String
+  quantity    Int
+  refundPrice Float
+  glassItem   GlassItem @relation(fields: [glassItemId], references: [id])
+  return_     Return    @relation(fields: [returnId], references: [id], onDelete: Cascade)
+}
+
+model StockMovement {
+  id          String    @id @default(cuid())
+  glassItemId String
+  type        String
+  quantity    Int
+  reference   String?
+  note        String?
+  createdAt   DateTime  @default(now())
+  glassItem   GlassItem @relation(fields: [glassItemId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  message   String
+  entityId  String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Vehicle {
+  id             String         @id @default(cuid())
+  make           String
+  model          String
+  yearFrom       Int
+  yearTo         Int?
+  bodyStyle      String?
+  imageUrl       String?
+  glassMapConfig String?        // JSON: AI-generated glass layout config
+  createdAt      DateTime       @default(now())
+  glass          VehicleGlass[]
+}
+
+model VehicleGlass {
+  id          String    @id @default(cuid())
+  vehicleId   String
+  glassItemId String
+  position    String?
+  glassItem   GlassItem @relation(fields: [glassItemId], references: [id], onDelete: Cascade)
+  vehicle     Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@unique([vehicleId, glassItemId])
+}
+
+model Settings {
+  id             String   @id @default("global")
+  currency       String   @default("USD")
+  taxRate        Float    @default(0)
+  companyName    String   @default("Glass Inventory")
+  companyPhone   String?
+  companyAddress String?
+  updatedAt      DateTime @updatedAt
+}
+
+model ImportBatch {
+  id            String   @id @default(cuid())
+  fileName      String
+  format        String   @default("legacy")
+  importedCount Int      @default(0)
+  updatedCount  Int      @default(0)
+  itemIds       String
+  createdAt     DateTime @default(now())
+  userId        String?
+}
+
+model Quotation {
+  id                 String          @id @default(cuid())
+  number             String          @unique
+  customerId         String
+  date               DateTime        @default(now())
+  validUntil         DateTime?
+  subtotal           Float           @default(0)
+  discountType       String?
+  discountValue      Float           @default(0)
+  taxRate            Float           @default(0)
+  taxAmount          Float           @default(0)
+  totalAmount        Float
+  currency           String          @default("USD")
+  notes              String?
+  status             String          @default("draft")
+  convertedInvoiceId String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  customer           Customer        @relation(fields: [customerId], references: [id])
+  items              QuotationItem[]
+}
+
+model QuotationItem {
+  id          String    @id @default(cuid())
+  quotationId String
+  glassItemId String
+  quantity    Int
+  salePrice   Float
+  discountPct Float     @default(0)
+  total       Float
+  glassItem   GlassItem @relation(fields: [glassItemId], references: [id])
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+}
